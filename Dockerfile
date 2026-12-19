@@ -1,21 +1,12 @@
-# Use the official Bun image
-FROM oven/bun:latest
+FROM oven/bun:1.4.5-slim
 
-# Set the working directory
-WORKDIR /usr/src/app
+WORKDIR /app
+ENV NODE_ENV=production
 
-# Cache dependencies (optional but recommended)
-FROM oven/bun:latest AS install
+COPY package.json index.ts ./
+COPY views ./views
+COPY public ./public
 
-COPY package.json ./
-
-RUN bun install --frozen-lockfile
-
-# Copy application code
-COPY . .
-
-# Expose port
+USER bun
 EXPOSE 3000
-
-# Run the app using Bun
-CMD ["bun", "run", "start"]
+CMD ["bun", "index.ts"]
