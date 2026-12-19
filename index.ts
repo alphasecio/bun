@@ -35,9 +35,10 @@ async function serveStatic(pathname: string): Promise<Response | undefined> {
 
 const server = Bun.serve({
   port,
+  // GET and HEAD only; other methods fall through to fetch() and get a 405.
   routes: {
-    "/": () => page("index.html"),
-    "/healthz": new Response("ok"),
+    "/": { GET: () => page("index.html"), HEAD: () => page("index.html") },
+    "/healthz": { GET: () => new Response("ok"), HEAD: () => new Response("ok") },
   },
   async fetch(req) {
     if (req.method !== "GET" && req.method !== "HEAD") {
