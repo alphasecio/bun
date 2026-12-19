@@ -1,28 +1,47 @@
 html {
-    height: 100%;
-    width: 100%;
-  }
-  
-  body {
-    display: table;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    width: 100%;
-  }
-  
-  .row {
-    display: table-row;
-    height: 75%;
-    background-color: #282828;
-    text-align: center;
-  }
-  
-  .h1 {
-    font-size: 54px;
-    font-family: 'Roboto', sans-serif;
-    background: linear-gradient(to right, #FFFFFF 0%, #FF6600 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    padding-top: 100px;
-  }
+  height: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  margin: 0;
+  background-color: #282828;
+  color: #b3b3b3;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  text-align: center;
+}
+
+main {
+  flex: 1;
+  padding: 100px 1rem 2rem;
+}
+
+.title {
+  margin: 0 0 2rem;
+  font-size: 54px;
+  font-weight: 500;
+  background: linear-gradient(to right, #ffffff 0%, #ff6600 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  border-radius: 6px;
+  background-color: #ff6600;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.button:hover {
+  background-color: #e65c00;
+}
+
+footer {
+  padding: 1rem;
+  font-size: 0.875rem;
+}

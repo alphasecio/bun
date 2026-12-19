@@ -1,92 +1,54 @@
-import { serve, file } from "bun";
-import { join } from "path";
+import { join, normalize, sep } from "node:path";
 
-// Function to serve the index.html page
-function serveIndex(): Response {
-  const indexPath = join(__dirname, "views", "index.html");
+const port = Number(process.env.PORT) || 3000;
+const publicDir = join(import.meta.dir, "public");
+const viewsDir = join(import.meta.dir, "views");
+
+const securityHeaders = {
+  "content-security-policy":
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function page(name: string, status = 200): Response {
+  return new Response(Bun.file(join(viewsDir, name)), {
+    status,
+    headers: { ...securityHeaders, "content-type": "text/html; charset=utf-8", "cache-control": status === 200 ? "public, max-age=300" : "no-store" },
+  });
+}
+
+async function serveStatic(pathname: string): Promise<Response | undefined> {
+  let decoded: string;
   try {
-    console.log(`Serving index from: ${indexPath}`);
-    return new Response(file(indexPath), {
-      headers: { "Content-Type": "text/html" },
-    });
-  } catch (error) { 
-      console.error(`Index file not found: ${indexPath}`, error);
-      return routeTo404();
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return undefined;
   }
+  const filePath = normalize(join(publicDir, decoded));
+  if (!filePath.startsWith(publicDir + sep)) return undefined;
+  const file = Bun.file(filePath);
+  if (!(await file.exists())) return undefined;
+  return new Response(file, { headers: { ...securityHeaders, "cache-control": "public, max-age=86400" } });
 }
 
-// Function to serve the 404 page
-function routeTo404(): Response {
-  const errorPagePath = join(__dirname, "views", "404.html");
-  try {
-    console.log(`Serving 404 from: ${errorPagePath}`);
-    return new Response(file(errorPagePath), {
-      status: 404,
-      headers: { "Content-Type": "text/html" },
-    });
-  } catch (error) {
-      console.error(`404 file not found: ${errorPagePath}`, error);
-      return new Response("404: Page Not Found", {
-        status: 404,
-        headers: { "Content-Type": "text/plain" },
-      });
-  }
-}
-
-// Serve static files from the "public" directory
-async function serveStatic(req: Request): Promise<Response | null> {
-  const url = new URL(req.url);
-  const urlPath = url.pathname;
-  const safePath = join("/", urlPath).substr(1);
-  const staticPath = join(__dirname, "public", safePath);
-  try {
-    console.log(`Attempting to serve static file from: ${staticPath}`);
-    const fileContent = await file(staticPath).arrayBuffer();
-    console.log(`Successfully served static file: ${staticPath}`);
-    return new Response(fileContent, {
-      headers: { "Content-Type": getContentType(urlPath) },
-    });
-  } catch (error) {
-      console.error(`Static file not found: ${staticPath}`, error);  
-      return null;
-  }
-}
-
-// Determine MIME type (Content-Type) for static files -> add more as required
-function getContentType(path: string): string {
-  const extension = path.split('.').pop()?.toLowerCase();
-  switch (extension) {
-    case 'html': return 'text/html';
-    case 'css': return 'text/css';
-    case 'js': return 'application/javascript';
-    case 'png': return 'image/png';
-    case 'jpg':
-    case 'jpeg': return 'image/jpeg';
-    case 'ico': return 'image/x-icon';
-    default: return 'application/octet-stream';
-  }
-}
-
-// Main server logic
-const server = serve({
-  port: 3000,
-  async fetch(req: Request): Promise<Response> {
-    const url = new URL(req.url);
-
-    // Serve index.html
-    if (url.pathname === "/") {
-      return serveIndex();
+const server = Bun.serve({
+  port,
+  routes: {
+    "/": () => page("index.html"),
+    "/healthz": new Response("ok"),
+  },
+  async fetch(req) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return new Response("Method Not Allowed", { status: 405, headers: { ...securityHeaders, allow: "GET, HEAD" } });
     }
-
-    // Serve static files (css, images, or any file in public)
-    const staticFile = await serveStatic(req);
-    if (staticFile) {
-      return staticFile;
-    }
-
-    // Route to 404 for all other paths
-    return routeTo404();
+    return (await serveStatic(new URL(req.url).pathname)) ?? page("404.html", 404);
+  },
+  error(error) {
+    console.error(error);
+    return new Response("Internal Server Error", { status: 500, headers: securityHeaders });
   },
 });
 
-console.log(`Bun server running at ${server.url.origin}`);
+console.log(`Bun server listening on ${server.url}`);
